@@ -6,6 +6,14 @@ terraform {
       version = "~> 5.0"
     }
   }
+
+  backend "s3" {
+    bucket       = "jenkins-terraform-state-2026"
+    key          = "terraform/jenkins-web/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
@@ -69,3 +77,4 @@ resource "aws_security_group" "web_sg" {
 output "website_url" {
   value = "http://${aws_instance.web.public_ip}"
 }
+

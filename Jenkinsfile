@@ -1,8 +1,16 @@
-
 pipeline {
     agent any
 
+    environment {
+        TF_VAR_aws_region    = 'us-east-1'
+        TF_VAR_ami_id        = 'ami-0f9601fd6d013c5fe'
+        TF_VAR_instance_type = 't2.micro'
+        TF_VAR_key_name      = 'terraform-jenkins-key'
+        TF_VAR_my_ip         = '18.206.135.58/32'
+    }
+
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -31,24 +39,24 @@ pipeline {
             }
         }
 
-        stage('Wait and Test Website') {
+        stage('Verify Website') {
             steps {
                 script {
-                    env.INSTANCE_IP = sh(
+                    env.WEBSITE_URL = sh(
                         returnStdout: true,
-                        script: 'terraform output -raw instance_public_ip'
+                        script: 'terraform output -raw website_url'
                     ).trim()
                 }
 
-                sh 'curl --retry 10 --retry-delay 10 --retry-connrefused --fail http://${INSTANCE_IP}:80'
+                sh 'curl --retry 10 --retry-delay 10 --retry-connrefused --fail "$WEBSITE_URL"'
             }
         }
 
-        stage('Display Website') {
+        stage('Display Website URL') {
             steps {
-                echo 'Website deployed successfully!'
-                sh 'echo http://${INSTANCE_IP}'
+                echo "Website deployed: ${env.WEBSITE_URL}"
             }
         }
     }
 }
+

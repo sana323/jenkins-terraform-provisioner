@@ -30,10 +30,11 @@ pipeline {
                         keyFileVariable: 'SSH_KEY'
                     )
                 ]) {
-                    withEnv(["TF_VAR_private_key_path=${SSH_KEY}"]) {
-                        sh 'terraform plan -out=tfplan'
-                        sh 'terraform apply -auto-approve tfplan'
-                    }
+                    sh '''
+                        export TF_VAR_private_key_path="$SSH_KEY"
+                        terraform plan -out=tfplan
+                        terraform apply -auto-approve tfplan
+                    '''
                 }
             }
         }
@@ -58,4 +59,3 @@ pipeline {
         }
     }
 }
-

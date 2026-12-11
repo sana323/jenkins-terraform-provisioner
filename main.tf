@@ -10,7 +10,7 @@ terraform {
   backend "s3" {
     bucket       = "jenkins-terraform-state-2026"
     key          = "terraform/jenkins-web/terraform.tfstate"
-    region       = "us-east-1"
+    region       = "YOUR-REGION"
     encrypt      = true
     use_lockfile = true
   }

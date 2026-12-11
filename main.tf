@@ -20,12 +20,28 @@ provider "aws" {
   region = var.aws_region
 }
 
+# Website HTML content
+locals {
+  website_content = <<-EOF
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Jenkins Terraform Website</title>
+    </head>
+    <body>
+        <h1>Welcome to My AWS Website</h1>
+        <h2>Deployed Automatically Using Jenkins and Terraform</h2>
+        <p>Website updated through GitHub Webhooks.</p>
+    </body>
+    </html>
+  EOF
+}
+
 # Security Group
 resource "aws_security_group" "web_sg" {
   name        = "jenkins-terraform-web-sg"
   description = "Allow SSH and HTTP traffic"
 
-  # SSH access from Jenkins
   ingress {
     from_port   = 22
     to_port     = 22
@@ -33,7 +49,6 @@ resource "aws_security_group" "web_sg" {
     cidr_blocks = [var.my_ip]
   }
 
-  # HTTP access from anywhere
   ingress {
     from_port   = 80
     to_port     = 80
@@ -41,7 +56,6 @@ resource "aws_security_group" "web_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  # Allow outbound traffic
   egress {
     from_port   = 0
     to_port     = 0
@@ -61,7 +75,6 @@ resource "aws_instance" "web" {
   key_name               = var.key_name
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
-  # SSH connection details
   connection {
     type        = "ssh"
     user        = "ubuntu"
@@ -70,14 +83,12 @@ resource "aws_instance" "web" {
     timeout     = "5m"
   }
 
-  # Install and configure Nginx
   provisioner "remote-exec" {
     inline = [
       "sudo apt-get update -y",
       "sudo apt-get install -y nginx",
       "sudo systemctl enable nginx",
-      "sudo systemctl start nginx",
-      "echo 'Welcome to Jenkins Terraform Automation' | sudo tee /var/www/html/index.html"
+      "sudo systemctl start nginx"
     ]
   }
 
@@ -86,13 +97,36 @@ resource "aws_instance" "web" {
   }
 }
 
-# Website URL
+# Update website whenever HTML content changes
+resource "terraform_data" "website" {
+  triggers_replace = [
+    sha256(local.website_content)
+  ]
+
+  depends_on = [aws_instance.web]
+
+  connection {
+    type        = "ssh"
+    user        = "ubuntu"
+    private_key = file(var.private_key_path)
+    host        = aws_instance.web.public_ip
+    timeout     = "5m"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo tee /var/www/html/index.html > /dev/null <<'EOF'\n${local.website_content}\nEOF",
+      "sudo chmod 644 /var/www/html/index.html"
+    ]
+  }
+}
+
+# Outputs
 output "website_url" {
   description = "Public URL of the Nginx website"
   value       = "http://${aws_instance.web.public_ip}"
 }
 
-# EC2 Public IP
 output "public_ip" {
   description = "Public IP of EC2 instance"
   value       = aws_instance.web.public_ip

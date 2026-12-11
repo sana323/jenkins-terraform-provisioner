@@ -1,13 +1,6 @@
+
 pipeline {
     agent any
-
-    environment {
-        TF_VAR_aws_region    = 'us-east-1'
-        TF_VAR_ami_id        = 'ami-0f9601fd6d013c5fe'
-        TF_VAR_instance_type = 't2.micro'
-        TF_VAR_key_name      = 'terraform-jenkins-key'
-        TF_VAR_my_ip         = '18.206.135.58/32'
-    }
 
     stages {
 
@@ -20,6 +13,12 @@ pipeline {
         stage('Terraform Init') {
             steps {
                 sh 'terraform init'
+            }
+        }
+
+        stage('Terraform Validate') {
+            steps {
+                sh 'terraform validate'
             }
         }
 

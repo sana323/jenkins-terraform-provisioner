@@ -29,7 +29,7 @@ locals {
         <title>Jenkins Terraform Website</title>
     </head>
     <body>
-        <h1>Welcome to My AWS Website</h1>
+       <h1>My First Automatic Jenkins Deployment!</h1>
         <h2>Deployed Automatically Using Jenkins and Terraform</h2>
         <p>Website updated through GitHub Webhooks.</p>
     </body>

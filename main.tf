@@ -20,38 +20,12 @@ provider "aws" {
   region = var.aws_region
 }
 
-resource "aws_instance" "web" {
-  ami                    = var.ami_id
-  instance_type          = var.instance_type
-  key_name               = var.key_name
-  vpc_security_group_ids = [aws_security_group.web_sg.id]
-
-  provisioner "remote-exec" {
-    inline = [
-      "sudo dnf update -y",
-      "sudo dnf install nginx -y",
-      "sudo systemctl enable nginx",
-      "sudo systemctl start nginx",
-      "echo 'Welcome to Jenkins Terraform Automation' | sudo tee /usr/share/nginx/html/index.html"
-    ]
-
-    connection {
-      type        = "ssh"
-      user        = "ubuntu"
-      private_key = file(var.private_key_path)
-      host        = self.public_ip
-    }
-  }
-
-  tags = {
-    Name = "Jenkins-Terraform-Web"
-  }
-}
-
+# Security Group
 resource "aws_security_group" "web_sg" {
   name        = "jenkins-terraform-web-sg"
-  description = "Allow SSH and HTTP"
+  description = "Allow SSH and HTTP traffic"
 
+  # SSH access from Jenkins
   ingress {
     from_port   = 22
     to_port     = 22
@@ -59,6 +33,7 @@ resource "aws_security_group" "web_sg" {
     cidr_blocks = [var.my_ip]
   }
 
+  # HTTP access from anywhere
   ingress {
     from_port   = 80
     to_port     = 80
@@ -66,15 +41,59 @@ resource "aws_security_group" "web_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # Allow outbound traffic
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  tags = {
+    Name = "Jenkins-Terraform-Web-SG"
+  }
 }
 
+# EC2 Instance
+resource "aws_instance" "web" {
+  ami                    = var.ami_id
+  instance_type          = var.instance_type
+  key_name               = var.key_name
+  vpc_security_group_ids = [aws_security_group.web_sg.id]
+
+  # SSH connection details
+  connection {
+    type        = "ssh"
+    user        = "ubuntu"
+    private_key = file(var.private_key_path)
+    host        = self.public_ip
+    timeout     = "5m"
+  }
+
+  # Install and configure Nginx
+  provisioner "remote-exec" {
+    inline = [
+      "sudo apt-get update -y",
+      "sudo apt-get install -y nginx",
+      "sudo systemctl enable nginx",
+      "sudo systemctl start nginx",
+      "echo 'Welcome to Jenkins Terraform Automation' | sudo tee /var/www/html/index.html"
+    ]
+  }
+
+  tags = {
+    Name = "Jenkins-Terraform-Web"
+  }
+}
+
+# Website URL
 output "website_url" {
-  value = "http://${aws_instance.web.public_ip}"
+  description = "Public URL of the Nginx website"
+  value       = "http://${aws_instance.web.public_ip}"
 }
 
+# EC2 Public IP
+output "public_ip" {
+  description = "Public IP of EC2 instance"
+  value       = aws_instance.web.public_ip
+}

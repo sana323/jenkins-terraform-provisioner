@@ -3,7 +3,6 @@ pipeline {
     agent any
 
     stages {
-
         stage('Checkout') {
             steps {
                 checkout scm
@@ -19,6 +18,22 @@ pipeline {
         stage('Terraform Validate') {
             steps {
                 sh 'terraform validate'
+            }
+        }
+
+        stage('Check SSH Key') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'ec2-ssh-key',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        ssh-keygen -y -f "$SSH_KEY" > /dev/null
+                        echo "SSH key is valid"
+                    '''
+                }
             }
         }
 
@@ -48,7 +63,12 @@ pipeline {
                     ).trim()
                 }
 
-                sh 'curl --retry 10 --retry-delay 10 --retry-connrefused --fail "$WEBSITE_URL"'
+                sh '''
+                    curl --retry 10 \
+                         --retry-delay 10 \
+                         --retry-connrefused \
+                         --fail "$WEBSITE_URL"
+                '''
             }
         }
 
@@ -59,3 +79,4 @@ pipeline {
         }
     }
 }
+
